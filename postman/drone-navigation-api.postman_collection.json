@@ -1,0 +1,470 @@
+{
+  "info": {
+    "_postman_id": "drone-nav-api-2026",
+    "name": "Drone Navigation API",
+    "description": "Backend API for autonomous marine drone navigation plans.\n\n## Setup\n1. Import this collection\n2. Set `baseUrl` (default: `http://localhost:3001` for Docker, `http://localhost:3000` for local)\n3. Enable cookies: **Settings → General → Cookies**\n4. Run a **Login** request first — Postman stores `access_token` cookie automatically\n5. Replace `{{planId}}`, `{{requestId}}`, `{{forbiddenAreaId}}` from responses\n\n## Test accounts\n| Role | Email | Password |\n|------|-------|----------|\n| User | user@test.com | User1234 |\n| Operator | operator@test.com | Operator1234 |\n| Admin | admin@test.com | Admin1234 |",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3001" },
+    { "key": "planId", "value": "" },
+    { "key": "requestId", "value": "" },
+    { "key": "forbiddenAreaId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Public",
+      "item": [
+        {
+          "name": "List Forbidden Areas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/forbidden-areas",
+            "description": "Public endpoint — no authentication required."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login — User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login successful', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@test.com\",\n  \"password\": \"User1234\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Login as user. Cookie `access_token` is set automatically."
+          }
+        },
+        {
+          "name": "Login — Operator",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"operator@test.com\",\n  \"password\": \"Operator1234\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login — Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@test.com\",\n  \"password\": \"Admin1234\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Get Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me",
+            "description": "Returns current authenticated user from JWT cookie."
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/refresh",
+            "description": "Uses refresh_token cookie."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "User — Plans",
+      "item": [
+        {
+          "name": "Create Navigation Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.plan?.id) pm.collectionVariables.set('planId', json.plan.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"boatIdentifier\": \"NEWSHIP01\",\n  \"startDateTime\": \"2026-07-10T10:00:00.000Z\",\n  \"endDateTime\": \"2026-07-10T18:00:00.000Z\",\n  \"route\": [\n    { \"latitude\": 38.0, \"longitude\": 12.0 },\n    { \"latitude\": 38.5, \"longitude\": 12.5 },\n    { \"latitude\": 38.2, \"longitude\": 13.0 },\n    { \"latitude\": 38.0, \"longitude\": 12.0 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/plans",
+            "description": "Requires user role + token balance > 0. Costs 4.5 tokens.\n\nRules:\n- boatIdentifier: exactly 9 chars\n- startDateTime: at least 24h from now\n- first waypoint = last waypoint\n- route must not cross forbidden areas"
+          }
+        },
+        {
+          "name": "List My Plans",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/plans",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "plans"],
+              "query": [
+                { "key": "state", "value": "pending", "disabled": true },
+                { "key": "dateFrom", "value": "2026-07-01T00:00:00.000Z", "disabled": true },
+                { "key": "dateTo", "value": "2026-12-31T23:59:59.000Z", "disabled": true }
+              ]
+            },
+            "description": "Optional filters: state, dateFrom, dateTo. Enable query params as needed."
+          }
+        },
+        {
+          "name": "List My Plans — Filter Pending",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/plans?state=pending"
+          }
+        },
+        {
+          "name": "Cancel Pending Plan",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/plans/{{planId}}",
+            "description": "Only pending plans can be cancelled. Set planId from Create or List response."
+          }
+        }
+      ]
+    },
+    {
+      "name": "User — Export",
+      "item": [
+        {
+          "name": "Export Plans — JSON",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/plans/export?format=json",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "plans", "export"],
+              "query": [
+                { "key": "format", "value": "json" },
+                { "key": "state", "value": "pending", "disabled": true },
+                { "key": "dateFrom", "value": "2026-07-01T00:00:00.000Z", "disabled": true },
+                { "key": "dateTo", "value": "2026-12-31T23:59:59.000Z", "disabled": true }
+              ]
+            },
+            "description": "Downloads navigation-plans.json"
+          }
+        },
+        {
+          "name": "Export Plans — PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/plans/export?format=pdf",
+            "description": "Downloads navigation-plans.pdf — use Save Response in Postman."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Operator",
+      "item": [
+        {
+          "name": "List All Requests",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.requests?.[0]?.id) pm.collectionVariables.set('requestId', json.requests[0].id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/requests",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "requests"],
+              "query": [
+                { "key": "status", "value": "pending", "disabled": true }
+              ]
+            },
+            "description": "Login as operator first."
+          }
+        },
+        {
+          "name": "List Requests — Pending Only",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requests?status=pending"
+          }
+        },
+        {
+          "name": "Approve Request",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"accepted\"\n}"
+            },
+            "url": "{{baseUrl}}/api/requests/{{requestId}}",
+            "description": "Only pending requests. pending → accepted"
+          }
+        },
+        {
+          "name": "Reject Request",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"rejected\",\n  \"rejectionReason\": \"Route crosses restricted zone\"\n}"
+            },
+            "url": "{{baseUrl}}/api/requests/{{requestId}}",
+            "description": "Only pending requests. rejectionReason is required."
+          }
+        },
+        {
+          "name": "Create Forbidden Area",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.area?.id) pm.collectionVariables.set('forbiddenAreaId', json.area.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"topLeftLatitude\": 42.0,\n  \"topLeftLongitude\": 9.0,\n  \"bottomRightLatitude\": 41.0,\n  \"bottomRightLongitude\": 10.0\n}"
+            },
+            "url": "{{baseUrl}}/api/forbidden-areas"
+          }
+        },
+        {
+          "name": "Update Forbidden Area",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"topLeftLatitude\": 42.5,\n  \"bottomRightLongitude\": 10.5\n}"
+            },
+            "url": "{{baseUrl}}/api/forbidden-areas/{{forbiddenAreaId}}",
+            "description": "Partial update allowed. Get id from List Forbidden Areas or Create response."
+          }
+        },
+        {
+          "name": "Delete Forbidden Area",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/forbidden-areas/{{forbiddenAreaId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Search User by Email",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/search?email=user@test.com",
+            "description": "Login as admin first."
+          }
+        },
+        {
+          "name": "Recharge User Tokens",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"broke@test.com\",\n  \"credit\": 20\n}"
+            },
+            "url": "{{baseUrl}}/api/users/recharge",
+            "description": "Adds tokens to user account by email."
+          }
+        }
+      ]
+    },
+    {
+      "name": "E2E Flow",
+      "description": "Run in order. Re-login when switching roles.",
+      "item": [
+        {
+          "name": "1. Public — List Forbidden Areas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/forbidden-areas"
+          }
+        },
+        {
+          "name": "2. Login — User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@test.com\",\n  \"password\": \"User1234\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "3. Create Plan",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"boatIdentifier\": \"NEWSHIP01\",\n  \"startDateTime\": \"2026-07-10T10:00:00.000Z\",\n  \"endDateTime\": \"2026-07-10T18:00:00.000Z\",\n  \"route\": [\n    { \"latitude\": 38.0, \"longitude\": 12.0 },\n    { \"latitude\": 38.5, \"longitude\": 12.5 },\n    { \"latitude\": 38.2, \"longitude\": 13.0 },\n    { \"latitude\": 38.0, \"longitude\": 12.0 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/plans"
+          }
+        },
+        {
+          "name": "4. Export JSON",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/plans/export?format=json"
+          }
+        },
+        {
+          "name": "5. Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        },
+        {
+          "name": "6. Login — Operator",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"operator@test.com\",\n  \"password\": \"Operator1234\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "7. List Pending Requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requests?status=pending"
+          }
+        },
+        {
+          "name": "8. Approve Request",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"accepted\"\n}"
+            },
+            "url": "{{baseUrl}}/api/requests/{{requestId}}"
+          }
+        },
+        {
+          "name": "9. Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        },
+        {
+          "name": "10. Login — Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@test.com\",\n  \"password\": \"Admin1234\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "11. Recharge Broke User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"broke@test.com\",\n  \"credit\": 20\n}"
+            },
+            "url": "{{baseUrl}}/api/users/recharge"
+          }
+        }
+      ]
+    }
+  ]
+}
