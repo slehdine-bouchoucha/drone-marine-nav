@@ -191,5 +191,7 @@ Tests run without a database or HTTP server — middleware is tested directly wi
 In production, `.env` files with secrets are **never committed to GitHub** — they belong in secret managers or CI/CD env vars. For this **academic project**, a local `.env` is provided for easy setup and evaluation only.
 
 ---
+## UML Diagrams
 
+You can find the UML diagrams (sequence and use case diagrams) illustrating the system's design and interactions in the [`diagrames`](./diagrames) folder.
 ## License · ISC
