@@ -9,7 +9,7 @@ REST backend for autonomous marine drone navigation. Users submit routes, operat
 ## Quick Start (Docker)
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/slehdine-bouchoucha/drone-marine-nav.git
 cd drone-project
 docker compose up --build
 ```
